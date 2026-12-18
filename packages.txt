@@ -1,0 +1,2 @@
+﻿# Para instalar pyodbc en Streamlit Cloud (si se quiere conectar a SQL Server)
+unixodbc-dev

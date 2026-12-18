@@ -3,7 +3,7 @@
 Nota: para un entorno productivo se recomienda integrar un proveedor de identidad
 (SSO/OAuth) y almacenar credenciales hasheadas en una base segura.
 Para esta demo de portfolio se usa una validación básica con usuarios definidos
-en `usuarios.py` y soporte opcional por variables de entorno.
+en `usuarios.py` y soporte opcional por variables de entorno / st.secrets.
 """
 
 from __future__ import annotations
@@ -16,10 +16,23 @@ import streamlit as st
 from usuarios import USUARIOS
 
 
+def _get_secret(name: str) -> str | None:
+    val = os.getenv(name)
+    if val not in (None, ""):
+        return val
+    try:
+        if name in st.secrets:
+            v = st.secrets[name]
+            return str(v) if v is not None else None
+    except Exception:
+        pass
+    return None
+
+
 def _credenciales_validas(usuario: str, password: str) -> bool:
-    # Permite sobreescribir credenciales por entorno (útil en despliegues/demo).
-    env_user = os.getenv("APP_USER")
-    env_pass = os.getenv("APP_PASSWORD")
+    # Permite sobreescribir credenciales por entorno/secrets (útil en deploy/demo).
+    env_user = _get_secret("APP_USER")
+    env_pass = _get_secret("APP_PASSWORD")
     if env_user and env_pass:
         return hmac.compare_digest(usuario, env_user) and hmac.compare_digest(password, env_pass)
 

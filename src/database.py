@@ -1,45 +1,73 @@
 ﻿import os
-from sqlalchemy import create_engine, text
-from dotenv import load_dotenv
 
-# Cargar variables de entorno desde .env
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+
+# Cargar variables de entorno desde .env (uso local)
 load_dotenv()
 
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT", "1433")
-DB_NAME = os.getenv("DB_NAME")
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_DRIVER = os.getenv("DB_DRIVER", "ODBC+Driver+17+for+SQL+Server")
 
-if not DB_HOST or not DB_NAME:
-    raise ValueError("Faltan variables de entorno: DB_HOST o DB_NAME")
+def _get_setting(name: str, default: str | None = None) -> str | None:
+    """Lee configuración desde entorno o st.secrets (Streamlit Cloud)."""
+    value = os.getenv(name)
+    if value not in (None, ""):
+        return value
+    try:
+        import streamlit as st
 
-# Construye la URL de conexión.
-# Si hay usuario/clave usa autenticación SQL; si no, usa Windows Authentication.
-if DB_USER and DB_PASSWORD:
-    DATABASE_URL = (
-        f"mssql+pyodbc://{DB_USER}:{DB_PASSWORD}"
-        f"@{DB_HOST}/{DB_NAME}?driver={DB_DRIVER}"
-    )
-else:
-    DATABASE_URL = (
-        f"mssql+pyodbc://@{DB_HOST}/{DB_NAME}"
-        f"?driver={DB_DRIVER}&Trusted_Connection=yes"
-    )
+        if name in st.secrets:
+            v = st.secrets[name]
+            return str(v) if v is not None else default
+    except Exception:
+        pass
+    return default
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, echo=False)
+
+DB_HOST = _get_setting("DB_HOST")
+DB_PORT = _get_setting("DB_PORT", "1433")
+DB_NAME = _get_setting("DB_NAME")
+DB_USER = _get_setting("DB_USER")
+DB_PASSWORD = _get_setting("DB_PASSWORD")
+DB_DRIVER = _get_setting("DB_DRIVER", "ODBC+Driver+17+for+SQL+Server")
+
+_engine = None
+
+
+def db_configurada() -> bool:
+    """Indica si hay configuración mínima para conectar a SQL Server."""
+    return bool(DB_HOST and DB_NAME)
 
 
 def get_engine():
-    """Retorna el engine de SQLAlchemy para reutilizar en otros módulos."""
-    return engine
+    """Retorna el engine de SQLAlchemy (lo crea bajo demanda)."""
+    global _engine
+    if _engine is not None:
+        return _engine
+    if not db_configurada():
+        raise RuntimeError(
+            "Base de datos no configurada. Definí DB_HOST y DB_NAME en .env o en Secrets."
+        )
+
+    # Si hay usuario/clave usa autenticación SQL; si no, usa Windows Authentication.
+    if DB_USER and DB_PASSWORD:
+        database_url = (
+            f"mssql+pyodbc://{DB_USER}:{DB_PASSWORD}"
+            f"@{DB_HOST}/{DB_NAME}?driver={DB_DRIVER}"
+        )
+    else:
+        database_url = (
+            f"mssql+pyodbc://@{DB_HOST}/{DB_NAME}"
+            f"?driver={DB_DRIVER}&Trusted_Connection=yes"
+        )
+
+    _engine = create_engine(database_url, pool_pre_ping=True, echo=False)
+    return _engine
 
 
-def test_connection():
+def test_connection() -> bool:
     """Prueba la conexión a SQL Server y devuelve True/False."""
     try:
-        with engine.connect() as conn:
+        with get_engine().connect() as conn:
             db_name = conn.execute(text("SELECT DB_NAME()")).scalar()
             print(f"Conexión exitosa a: {db_name}")
             return True
