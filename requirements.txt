@@ -5,5 +5,5 @@ python-dotenv>=1.0.1
 plotly
 supabase>=2.6.0
 
-# Opcional: solo si vas a conectar a SQL Server desde un entorno con driver ODBC instalado
-# pyodbc>=5.1.0
+# pyodbc solo en Windows (SQL Server local). En Linux/Streamlit Cloud/Docker se saltea.
+pyodbc==5.1.0; platform_system == "Windows"
