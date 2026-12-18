@@ -42,6 +42,7 @@ flowchart LR
     subgraph SRC[Fuentes de datos]
         CSV[Archivos CSV\nFactSales + Dimensiones]
         SQL[(SQL Server\nSales_Data)]
+        RP[Redpanda Cloud\nventas_stream]
     end
 
     subgraph ETL[Pipeline ETL - Python / Pandas]
@@ -57,7 +58,9 @@ flowchart LR
     subgraph APP[Dashboard - Streamlit]
         HOME[app.py\nInicio + KPIs]
         PAGES[pages/\nVentas · Productos · Tiendas\nCanales · Calidad de Datos]
+        STREAM[pages/7_Streaming_Redpanda.py\nEventos en tiempo real]
         HOME --> PAGES
+        HOME --> STREAM
     end
 
     AUTH --> HOME
@@ -66,6 +69,7 @@ flowchart LR
     LO --> SQL
     SQL --> HOME
     SQL --> PAGES
+    RP --> STREAM
 ```
 
 ### 1. Procesamiento Batch
@@ -83,15 +87,17 @@ Flujo:
 
 ### 2. Procesamiento Streaming
 
-El procesamiento Streaming permitirá simular la recepción de nuevas ventas en tiempo real.
+El procesamiento Streaming simula la recepción de nuevas ventas en tiempo real con **Redpanda Cloud** (compatible con la API de Kafka).
 
-Flujo:
+Flujo implementado:
 
-1. **Generación de eventos:** creación de eventos de ventas utilizando Python.
-2. **Publicación:** envío de los eventos a Redpanda Cloud.
-3. **Procesamiento:** lectura y procesamiento de eventos mediante Databricks y Spark Structured Streaming.
-4. **Almacenamiento:** persistencia de los eventos procesados en tablas Delta.
-5. **Análisis:** actualización de las tablas analíticas y visualización de indicadores.
+1. **Generación de eventos:** `evento_ejemplo()` en `src/redpanda.py` crea una venta con la misma estructura de `FactSales`.
+2. **Publicación:** `publicar_evento()` envía el JSON al topic `ventas_stream` usando SASL/SCRAM-SHA-256.
+3. **Consumo:** `leer_mensajes()` lee los últimos eventos de cada partición sin depender de offsets guardados.
+4. **Visualización:** `pages/7_Streaming_Redpanda.py` muestra KPIs, tabla de eventos y su JSON.
+5. **Terminal:** `etl/stream_consumer.py --max 10` hace lo mismo fuera de la UI.
+
+Como evolución natural, esos eventos pueden procesarse con Spark Structured Streaming y persistirse en tablas Delta (fase planeada).
 
 ---
 
@@ -180,7 +186,11 @@ Sales_Data_Engineering/
 │
 ├── src/
 │   ├── __init__.py
-│   └── database.py
+│   ├── database.py
+│   ├── demo_data.py
+│   ├── load.py
+│   ├── supabase_db.py
+│   └── redpanda.py
 │
 ├── kafka/
 │   └── producer.py
@@ -191,11 +201,13 @@ Sales_Data_Engineering/
 │   └── 03_gold.py
 │
 ├── pages/
-│   ├── Ventas.py
-│   ├── Productos.py
-│   ├── Tiendas.py
-│   ├── Canales.py
-│   └── Calidad_Datos.py
+│   ├── 1_Ventas.py
+│   ├── 2_Productos.py
+│   ├── 3_Tiendas.py
+│   ├── 4_Canales.py
+│   ├── 5_Calidad_Datos.py
+│   ├── 6_Accesos_Supabase.py
+│   └── 7_Streaming_Redpanda.py
 │
 ├── docker/
 │   └── Dockerfile
@@ -320,6 +332,51 @@ Para conectar el contenedor a un SQL Server real hace falta:
 - Agregar `pyodbc` y el driver `msodbcsql18` al `Dockerfile` (la imagen base no los incluye para mantener la build liviana).
 
 Todo eso se puede configurar en `docker-compose.yml` sin modificar el `.env` local que usás con `streamlit run app.py`.
+
+---
+
+## Streaming con Redpanda
+
+Redpanda Cloud se usa como **fuente de eventos en tiempo real**. El topic por defecto es `ventas_stream`.
+
+```mermaid
+flowchart LR
+    P[Productor Python\nevento_ejemplo] --> R[(Redpanda Cloud\nventas_stream)]
+    R --> C[Consumer Python\netl/stream_consumer.py]
+    C --> S[(Supabase\nventas_tiempo_real)]
+    S --> D[Streamlit\nDashboard en tiempo real]
+```
+
+Configuración (en `.env` local o en Secrets de Streamlit Cloud):
+
+```text
+REDPANDA_BROKER=<bootstrap server exacto:9092>
+REDPANDA_USER=<usuario>
+REDPANDA_PASSWORD=<password>
+REDPANDA_MECHANISM=SCRAM-SHA-256
+REDPANDA_TOPIC=ventas_stream
+```
+
+Antes de usarlo, ejecutar `supabase/schema.sql` en el SQL Editor para crear `public.ventas_tiempo_real`.
+
+Comandos:
+
+```powershell
+python etl/stream_consumer.py --simular 5        # eventos locales -> Supabase (sin Redpanda)
+python etl/stream_consumer.py --publicar 3       # publicar en Redpanda
+python etl/stream_consumer.py --max 10 --guardar # consumir y guardar en Supabase
+```
+
+Dashboard: menú lateral → **Ventas en Tiempo Real**. Muestra KPIs, ventas por tienda y últimas operaciones con `@st.fragment(run_every="3s")`, es decir, **solo se actualiza ese bloque** cada 3 segundos (no se recarga toda la app con `st.rerun()`).
+
+Detalles técnicos:
+
+- Cliente: `confluent-kafka` (incluye `librdkafka`, sin dependencias del sistema).
+- Seguridad: `SASL_SSL` + `SCRAM-SHA-256`.
+- El consumer usa `assign()` sobre el último offset de cada partición, así que siempre trae los eventos más recientes sin depender de offsets guardados.
+- `monto = precio * cantidad` se calcula en `normalizar_venta()`; el `id` nunca se inserta porque es `GENERATED ALWAYS`.
+- Si el broker no resuelve DNS, copiar el **bootstrap server** exacto desde Redpanda Cloud → *Cluster → Connection*.
+- Las credenciales **nunca** se escriben en el código ni se suben a GitHub (`.env` está en `.gitignore`).
 
 ---
 

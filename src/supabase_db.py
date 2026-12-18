@@ -125,3 +125,103 @@ def obtener_accesos(limit: int = 100) -> list[dict[str, Any]]:
         return resp.data or []
     except Exception:
         return []
+
+
+# ---------------------------------------------------------------------
+# Ventas en tiempo real (Redpanda -> Supabase -> Streamlit)
+# ---------------------------------------------------------------------
+
+def _primer_valor(evento: dict[str, Any], *claves: str, default: Any = None) -> Any:
+    for clave in claves:
+        if clave in evento and evento[clave] not in (None, ""):
+            return evento[clave]
+    return default
+
+
+def normalizar_venta(evento: dict[str, Any]) -> dict[str, Any]:
+    """Adapta cualquier evento de Redpanda al esquema de `ventas_tiempo_real`.
+
+    Acepta tanto el esquema de negocio (producto/tienda/precio/cantidad)
+    como las columnas del FactSales real (ProductKey/StoreKey/SalesQuantity).
+    """
+    precio = _primer_valor(evento, "precio", "UnitPrice", default=0) or 0
+    cantidad = _primer_valor(
+        evento, "cantidad", "SalesQuantity", default=0
+    ) or 0
+    monto = _primer_valor(evento, "monto", "SalesAmount", default=None)
+
+    try:
+        precio = float(precio)
+    except (TypeError, ValueError):
+        precio = 0.0
+    try:
+        cantidad = int(float(cantidad))
+    except (TypeError, ValueError):
+        cantidad = 0
+    if monto is None:
+        monto = precio * cantidad
+    try:
+        monto = float(monto)
+    except (TypeError, ValueError):
+        monto = 0.0
+
+    order_id = _primer_valor(evento, "order_id", "OrderID", default=0)
+    try:
+        order_id = int(float(order_id))
+    except (TypeError, ValueError):
+        # OrderID de demo como string -> número estable y único
+        order_id = int(datetime.now(timezone.utc).timestamp() * 1000) % 2_000_000_000
+
+    return {
+        "order_id": order_id,
+        "producto": str(
+            _primer_valor(
+                evento, "producto", "ProductDescription", "ProductKey", default="N/D"
+            )
+        ),
+        "tienda": str(
+            _primer_valor(evento, "tienda", "StoreName", "StoreKey", default="N/D")
+        ),
+        "cantidad": cantidad,
+        "precio": round(precio, 2),
+        "monto": round(monto, 2),
+        "timestamp": str(
+            _primer_valor(
+                evento,
+                "timestamp",
+                "fecha",
+                "DateKey",
+                default=datetime.now(timezone.utc).isoformat(),
+            )
+        ),
+    }
+
+
+def registrar_venta_tiempo_real(evento: dict[str, Any]) -> bool:
+    """Inserta una venta streaming en `public.ventas_tiempo_real`."""
+    if not supabase_configurado():
+        return False
+    try:
+        client = get_supabase_client()
+        client.table("ventas_tiempo_real").insert(normalizar_venta(evento)).execute()
+        return True
+    except Exception:
+        return False
+
+
+def obtener_ventas_tiempo_real(limit: int = 500) -> list[dict[str, Any]]:
+    """Devuelve las últimas ventas streaming (o lista vacía)."""
+    if not supabase_configurado():
+        return []
+    try:
+        client = get_supabase_client()
+        resp = (
+            client.table("ventas_tiempo_real")
+            .select("id,order_id,producto,tienda,cantidad,precio,monto,timestamp")
+            .order("timestamp", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return resp.data or []
+    except Exception:
+        return []
