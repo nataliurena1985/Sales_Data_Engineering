@@ -17,13 +17,24 @@ DEMO_DIR = Path(__file__).resolve().parents[1] / "data" / "demo"
 def modo_demo_habilitado() -> bool:
     # Por defecto habilitado para que el deploy en Streamlit Cloud funcione.
     # Se puede desactivar con DEMO_MODE=false si se quiere exigir DB real.
-    try:
-        val = str(st.secrets.get("DEMO_MODE", "true")).lower()
-    except Exception:
-        val = "true"
     import os
 
-    return os.getenv("DEMO_MODE", val).lower() in {"1", "true", "yes", "on"}
+    env_val = os.getenv("DEMO_MODE")
+    if env_val not in (None, ""):
+        return env_val.lower() in {"1", "true", "yes", "on"}
+
+    # Lee secrets solo si el archivo existe (evita el warning de Streamlit)
+    try:
+        secrets_dir = Path.home() / ".streamlit"
+        project_secrets = Path(__file__).resolve().parents[1] / ".streamlit" / "secrets.toml"
+        if (secrets_dir / "secrets.toml").exists() or project_secrets.exists():
+            return str(st.secrets.get("DEMO_MODE", "true")).lower() in {"1", "true", "yes", "on"}
+    except Exception:
+        pass
+
+    # Por defecto: False (preferimos SQL Server en local).
+    # En Streamlit Cloud se activa con DEMO_MODE=true en Secrets.
+    return False
 
 
 @st.cache_data
