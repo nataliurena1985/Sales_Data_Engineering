@@ -45,6 +45,16 @@ def _credenciales_validas(usuario: str, password: str) -> bool:
     return esperado is not None and hmac.compare_digest(password, esperado)
 
 
+def _registrar_evento(usuario: str, evento: str) -> None:
+    """Registra el evento en Supabase si está configurado (no bloquea el login)."""
+    try:
+        from src.supabase_db import registrar_acceso
+
+        registrar_acceso(usuario=usuario, evento=evento, detalle="streamlit-app")
+    except Exception:
+        pass
+
+
 def login() -> bool:
     """Muestra el formulario de login y retorna True si el usuario está autenticado."""
     if st.session_state.get("autenticado"):
@@ -59,11 +69,14 @@ def login() -> bool:
         enviado = st.form_submit_button("Ingresar")
 
     if enviado:
-        if _credenciales_validas(usuario.strip(), password):
+        nombre = usuario.strip()
+        if _credenciales_validas(nombre, password):
             st.session_state["autenticado"] = True
-            st.session_state["usuario"] = usuario.strip()
+            st.session_state["usuario"] = nombre
+            _registrar_evento(nombre, "login_exitoso")
             st.rerun()
         else:
+            _registrar_evento(nombre or "desconocido", "login_fallido")
             st.error("Usuario o contraseña inválidos.")
 
     st.info("Demo: usuario `admin` / contraseña `admin123` (cambiar en producción).")
@@ -72,6 +85,8 @@ def login() -> bool:
 
 def logout() -> None:
     """Cierra la sesión actual."""
+    usuario = st.session_state.get("usuario") or "desconocido"
+    _registrar_evento(usuario, "logout")
     st.session_state["autenticado"] = False
     st.session_state["usuario"] = None
 

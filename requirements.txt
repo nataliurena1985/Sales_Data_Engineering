@@ -3,6 +3,7 @@ pandas>=2.2.2
 sqlalchemy>=2.0.25
 python-dotenv>=1.0.1
 plotly
+supabase>=2.6.0
 
 # Opcional: solo si vas a conectar a SQL Server desde un entorno con driver ODBC instalado
 # pyodbc>=5.1.0
