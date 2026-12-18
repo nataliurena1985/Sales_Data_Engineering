@@ -1,0 +1,65 @@
+﻿"""Autenticación simple para la demo de Streamlit.
+
+Nota: para un entorno productivo se recomienda integrar un proveedor de identidad
+(SSO/OAuth) y almacenar credenciales hasheadas en una base segura.
+Para esta demo de portfolio se usa una validación básica con usuarios definidos
+en `usuarios.py` y soporte opcional por variables de entorno.
+"""
+
+from __future__ import annotations
+
+import hmac
+import os
+
+import streamlit as st
+
+from usuarios import USUARIOS
+
+
+def _credenciales_validas(usuario: str, password: str) -> bool:
+    # Permite sobreescribir credenciales por entorno (útil en despliegues/demo).
+    env_user = os.getenv("APP_USER")
+    env_pass = os.getenv("APP_PASSWORD")
+    if env_user and env_pass:
+        return hmac.compare_digest(usuario, env_user) and hmac.compare_digest(password, env_pass)
+
+    esperado = USUARIOS.get(usuario)
+    return esperado is not None and hmac.compare_digest(password, esperado)
+
+
+def login() -> bool:
+    """Muestra el formulario de login y retorna True si el usuario está autenticado."""
+    if st.session_state.get("autenticado"):
+        return True
+
+    st.title("Sales Data - Acceso")
+    st.caption("Iniciá sesión para acceder al dashboard.")
+
+    with st.form("login_form", clear_on_submit=False):
+        usuario = st.text_input("Usuario")
+        password = st.text_input("Contraseña", type="password")
+        enviado = st.form_submit_button("Ingresar")
+
+    if enviado:
+        if _credenciales_validas(usuario.strip(), password):
+            st.session_state["autenticado"] = True
+            st.session_state["usuario"] = usuario.strip()
+            st.rerun()
+        else:
+            st.error("Usuario o contraseña inválidos.")
+
+    st.info("Demo: usuario `admin` / contraseña `admin123` (cambiar en producción).")
+    return False
+
+
+def logout() -> None:
+    """Cierra la sesión actual."""
+    st.session_state["autenticado"] = False
+    st.session_state["usuario"] = None
+
+
+def requerir_autenticacion() -> None:
+    """Detiene la página si no hay sesión activa."""
+    if not st.session_state.get("autenticado"):
+        login()
+        st.stop()
