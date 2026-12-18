@@ -86,7 +86,6 @@ st.markdown("---")
 # ---------------------------------------------------------------------
 # Dashboard con autorefresh: solo se recarga este bloque cada 3 segundos
 # ---------------------------------------------------------------------
-@st.fragment(run_every="3s")
 def panel_tiempo_real():
     datos = obtener_ventas_tiempo_real(limit=500)
 
@@ -148,4 +147,17 @@ def panel_tiempo_real():
         st.dataframe(df, use_container_width=True, hide_index=True)
 
 
-panel_tiempo_real()
+if hasattr(st, "fragment"):
+    # Streamlit >= 1.38: se actualiza solo este bloque cada 3 segundos.
+    panel_autorefresh = st.fragment(run_every="3s")(panel_tiempo_real)
+else:
+    # Compatibilidad con versiones antiguas: botón manual de actualización.
+    st.caption(
+        "Auto-refresh disponible con Streamlit >= 1.38. "
+        "Actualizá con el botón o ejecutá `pip install -U streamlit`."
+    )
+    if st.button("🔄 Actualizar datos"):
+        st.rerun()
+    panel_autorefresh = panel_tiempo_real
+
+panel_autorefresh()
