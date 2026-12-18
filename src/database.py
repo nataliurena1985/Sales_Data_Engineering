@@ -13,12 +13,19 @@ def _get_setting(name: str, default: str | None = None) -> str | None:
     value = os.getenv(name)
     if value not in (None, ""):
         return value
+
+    # Lee secrets solo si hay archivos (evita warnings en Streamlit local)
     try:
+        from pathlib import Path
+
         import streamlit as st
 
-        if name in st.secrets:
-            v = st.secrets[name]
-            return str(v) if v is not None else default
+        secrets_global = Path.home() / ".streamlit" / "secrets.toml"
+        secrets_proyecto = Path(__file__).resolve().parents[1] / ".streamlit" / "secrets.toml"
+        if secrets_global.exists() or secrets_proyecto.exists():
+            if name in st.secrets:
+                v = st.secrets[name]
+                return str(v) if v is not None else default
     except Exception:
         pass
     return default

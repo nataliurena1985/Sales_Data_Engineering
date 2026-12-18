@@ -21,9 +21,14 @@ def _get_secret(name: str) -> str | None:
     if val not in (None, ""):
         return val
     try:
-        if name in st.secrets:
-            v = st.secrets[name]
-            return str(v) if v is not None else None
+        from pathlib import Path
+
+        secrets_global = Path.home() / ".streamlit" / "secrets.toml"
+        secrets_proyecto = Path(__file__).resolve().parents[1] / ".streamlit" / "secrets.toml"
+        if secrets_global.exists() or secrets_proyecto.exists():
+            if name in st.secrets:
+                v = st.secrets[name]
+                return str(v) if v is not None else None
     except Exception:
         pass
     return None
