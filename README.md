@@ -33,6 +33,41 @@ Además, se desarrollará un dashboard interactivo con Streamlit para visualizar
 
 La arquitectura contempla dos flujos principales de procesamiento:
 
+### Diagrama en bloques (flujo implementado)
+
+```mermaid
+flowchart LR
+    U[Usuario / Analista] --> AUTH[auth.py\nLogin]
+
+    subgraph SRC[Fuentes de datos]
+        CSV[Archivos CSV\nFactSales + Dimensiones]
+        SQL[(SQL Server\nSales_Data)]
+    end
+
+    subgraph ETL[Pipeline ETL - Python / Pandas]
+        P[pipeline.py\nOrquestador]
+        EX[extract.py\nExtracción]
+        TR[transform.py\nTransformación]
+        VA[validation.py\nValidación]
+        RE[resultado.py\nKPIs / Consolidación]
+        LO[src/load.py\nCarga]
+        P --> EX --> TR --> VA --> RE --> LO
+    end
+
+    subgraph APP[Dashboard - Streamlit]
+        HOME[app.py\nInicio + KPIs]
+        PAGES[pages/\nVentas · Productos · Tiendas\nCanales · Calidad de Datos]
+        HOME --> PAGES
+    end
+
+    AUTH --> HOME
+    CSV --> EX
+    SQL --> EX
+    LO --> SQL
+    SQL --> HOME
+    SQL --> PAGES
+```
+
 ### 1. Procesamiento Batch
 
 El procesamiento Batch permite cargar y procesar datos históricos a partir de archivos CSV.
