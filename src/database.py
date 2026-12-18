@@ -1,4 +1,5 @@
-﻿import os
+﻿import importlib.util
+import os
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
@@ -46,6 +47,10 @@ def get_engine():
     if not db_configurada():
         raise RuntimeError(
             "Base de datos no configurada. Definí DB_HOST y DB_NAME en .env o en Secrets."
+        )
+    if importlib.util.find_spec("pyodbc") is None:
+        raise RuntimeError(
+            "pyodbc no está instalado. Para usar SQL Server instalá pyodbc y el driver ODBC."
         )
 
     # Si hay usuario/clave usa autenticación SQL; si no, usa Windows Authentication.
