@@ -12,7 +12,9 @@ services:
       # Para usar SQL Server real, ver README (sección Docker).
       DEMO_MODE: "true"
 
-      # Descomentar si querés conectar a SQL Server desde el contenedor:
+      # Para SQL Server real desde el contenedor habría que:
+      #   1) instalar pyodbc + msodbcsql18 en el Dockerfile
+      #   2) descomentar estas variables con autenticación SQL
       # DB_HOST: host.docker.internal
       # DB_DRIVER: "ODBC+Driver+18+for+SQL+Server"
       # DB_USER: "tu_usuario_sql"

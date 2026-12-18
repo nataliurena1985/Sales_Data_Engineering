@@ -317,7 +317,7 @@ docker compose logs -f
 Para conectar el contenedor a un SQL Server real hace falta:
 - `DB_HOST=host.docker.internal` (en vez de `.`, porque `localhost` dentro del contenedor es el contenedor).
 - Usar **autenticación SQL** (`DB_USER` / `DB_PASSWORD`). Windows Authentication no funciona desde un contenedor Linux.
-- `DB_DRIVER=ODBC+Driver+18+for+SQL+Server` (el driver se instala en el `Dockerfile`).
+- Agregar `pyodbc` y el driver `msodbcsql18` al `Dockerfile` (la imagen base no los incluye para mantener la build liviana).
 
 Todo eso se puede configurar en `docker-compose.yml` sin modificar el `.env` local que usás con `streamlit run app.py`.
 
