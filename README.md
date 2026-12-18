@@ -217,6 +217,22 @@ Sales_Data_Engineering/
 
 El proceso ETL estará dividido en módulos para facilitar el mantenimiento y la reutilización del código.
 
+### Diagrama en bloques del flujo del proceso
+
+```mermaid
+flowchart TD
+    A[Inicio] --> B[Extract / Extracción\nCSV o SQL Server]
+    B --> C[Transform / Transformación\nLimpieza, normalización, tipos, duplicados]
+    C --> D[Validation / Validación\nNulos, duplicados, columnas requeridas]
+    D --> E{¿Calidad OK?}
+    E -- Sí --> F[Resultado / Consolidación\nKPIs y tablas analíticas]
+    F --> G[Load / Carga\nTablas resultado en SQL Server]
+    G --> H[Visualización\nDashboard Streamlit]
+    H --> I[Fin]
+    E -- No --> J[Reporte de calidad\nRevisión / corrección de datos]
+    J --> C
+```
+
 ### Extract – Extracción
 
 - Lectura de los archivos CSV.
