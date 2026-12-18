@@ -26,23 +26,27 @@ try:
         fuente = "SQL Server"
     else:
         raise RuntimeError("Sin configuración de DB")
-except Exception:
+except Exception as e:
     if modo_demo_habilitado() and demo_disponible():
         df = cargar_demo("FactSales_demo.csv")
         fuente = "modo demo (CSV)"
         st.info("Mostrando datos de demo (sin conexión a SQL Server).", icon="ℹ️")
     else:
         st.error("No se pudo ejecutar el control de calidad.")
+        st.caption(f"Detalle: {e}")
         st.stop()
 
 reporte = validar_ventas(df)
 
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("Filas analizadas", f"{reporte['filas']:,}")
 c2.metric("Duplicados", f"{reporte['duplicados']:,}")
 c3.metric("Columnas faltantes", f"{len(reporte['faltan_columnas'])}")
+c4.metric("Esquema", reporte.get("esquema_detectado", "-"))
 
 st.caption(f"Fuente: {fuente}")
+st.write(f"**Columnas detectadas:** {', '.join(reporte['columnas_analizadas'])}")
+
 st.subheader("Nulos por columna")
 nulos = pd.Series(reporte["nulos_por_columna"]).sort_values(ascending=False)
 st.dataframe(nulos.rename("nulos").to_frame(), use_container_width=True)
