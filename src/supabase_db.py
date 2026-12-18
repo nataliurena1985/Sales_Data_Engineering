@@ -18,10 +18,30 @@ load_dotenv()
 _client = None
 
 
+def _read_secrets_toml() -> dict:
+    candidates = [
+        Path.home() / ".streamlit" / "secrets.toml",
+        Path(__file__).resolve().parents[1] / ".streamlit" / "secrets.toml",
+    ]
+    for p in candidates:
+        if p.exists():
+            try:
+                try:
+                    import tomllib  # py>=3.11
+                except Exception:
+                    import toml as tomllib  # type: ignore
+                return tomllib.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                return {}
+    return {}
+
+
 def _get_setting(name: str, default: str | None = None) -> str | None:
     value = os.getenv(name)
     if value not in (None, ""):
         return value
+
+    # 1) st.secrets (cuando corre en Streamlit)
     try:
         import streamlit as st
 
@@ -33,6 +53,12 @@ def _get_setting(name: str, default: str | None = None) -> str | None:
                 return str(v) if v is not None else default
     except Exception:
         pass
+
+    # 2) Fallback: leer secrets.toml directo (útil fuera de `streamlit run`)
+    data = _read_secrets_toml()
+    if name in data:
+        v = data[name]
+        return str(v) if v is not None else default
     return default
 
 
