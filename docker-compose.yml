@@ -1,0 +1,23 @@
+services:
+  streamlit:
+    build: .
+    container_name: sales-data-streamlit
+    ports:
+      - "8501:8501"
+    # .env se usa desde el host (no se copia a la imagen gracias a .dockerignore)
+    env_file:
+      - .env
+    environment:
+      # Por defecto el contenedor corre con CSV de demo.
+      # Para usar SQL Server real, ver README (sección Docker).
+      DEMO_MODE: "true"
+
+      # Descomentar si querés conectar a SQL Server desde el contenedor:
+      # DB_HOST: host.docker.internal
+      # DB_DRIVER: "ODBC+Driver+18+for+SQL+Server"
+      # DB_USER: "tu_usuario_sql"
+      # DB_PASSWORD: "tu_password_sql"
+    # Permite que el contenedor llegue al SQL Server de la máquina host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

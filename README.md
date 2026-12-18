@@ -292,6 +292,35 @@ Archivos principales:
 
 El objetivo es facilitar la ejecución y reproducción del entorno de desarrollo.
 
+### Uso práctico
+
+Requiere **Docker Desktop** instalado. Desde la carpeta del proyecto:
+
+```powershell
+docker compose up --build
+```
+
+Abrir `http://localhost:8501`. Para detener:
+
+```powershell
+docker compose down
+```
+
+Para ver logs:
+
+```powershell
+docker compose logs -f
+```
+
+**Nota sobre las bases de datos:** el contenedor corre por defecto en **modo demo** (`DEMO_MODE=true`) porque así es portable y no depende del SQL Server local. Supabase se usa igual, ya que es una API en la nube y las credenciales se pasan por `.env`.
+
+Para conectar el contenedor a un SQL Server real hace falta:
+- `DB_HOST=host.docker.internal` (en vez de `.`, porque `localhost` dentro del contenedor es el contenedor).
+- Usar **autenticación SQL** (`DB_USER` / `DB_PASSWORD`). Windows Authentication no funciona desde un contenedor Linux.
+- `DB_DRIVER=ODBC+Driver+18+for+SQL+Server` (el driver se instala en el `Dockerfile`).
+
+Todo eso se puede configurar en `docker-compose.yml` sin modificar el `.env` local que usás con `streamlit run app.py`.
+
 ---
 
 ## Seguridad y configuración

@@ -1,0 +1,19 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+
+# Nunca copiar secretos ni logs a la imagen
+.env
+.streamlit/secrets.toml
+*.log
+error.log
+
+# Datos que no son necesarios para la imagen
+data/raw
+data/processed
