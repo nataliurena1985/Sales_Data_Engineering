@@ -3,8 +3,6 @@ from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Sales Data", layout="wide")
-
 from auth import requerir_autenticacion
 from src.redpanda import (
     evento_ejemplo,
